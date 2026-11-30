@@ -36,8 +36,9 @@ and externally visible actions are separate opt-in capabilities.
    under `pygdo/temp/mira_firefox_assist/`. An optional local handoff process
    sends `$foxy --session ID --message="..."` when an Assist request starts
    or a message is sent, and `$foxy --session ID` on Continue. It waits for
-   an idle Codex prompt, types the event character by character and sends no page content or Ctrl-C. Messages are
-   included in Codex input and its session logs. Snapshots do not generate wake-up events. Invoke
+   an idle Codex prompt, pastes the complete event as one input, and submits
+   once. It sends no page content or Ctrl-C. Messages are included in Codex
+   input and its session logs. Snapshots do not generate wake-up events. Invoke
    `$foxy --session ID` manually if the handoff is unavailable.
    Framed pages produce one snapshot per accessible frame.
 
@@ -80,6 +81,9 @@ or its path changed, run `./bridge/install-native-host.sh` again for the same
 desktop user, then reload the add-on once.
 
 ## Explicit actions
+
+Visible form entry can type one character at a time for demos and teaching.
+The internal handoff to Codex is separate and has no typing animation.
 
 The local helper can queue text input, same-origin navigation, a click, or a
 local JavaScript file:

@@ -9,7 +9,20 @@ from pathlib import Path
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / 'gdo/base/Application.py').is_file()), Path('/home/gizmore/www/pygdo')) / 'temp/mira_firefox_assist'
 QUEUE = ROOT / 'foxy_notifications'
 TARGET = 'mira-codex:0.0'
-TYPE_DELAY = 0.03
+
+
+def submit_handoff(command):
+    """Paste one literal input and submit once, without touching the clipboard."""
+    buffer_name = f'foxy-{uuid.uuid4().hex}'
+    subprocess.run(['tmux', 'load-buffer', '-b', buffer_name, '-'],
+                   input=command, text=True, check=True)
+    try:
+        subprocess.run(['tmux', 'paste-buffer', '-pdr', '-b', buffer_name, '-t', TARGET,
+                        ';', 'send-keys', '-t', TARGET, 'Enter'], check=True)
+    except subprocess.SubprocessError:
+        subprocess.run(['tmux', 'delete-buffer', '-b', buffer_name],
+                       capture_output=True, check=False)
+        raise
 
 
 def deliver_once():
@@ -40,12 +53,7 @@ def deliver_once():
                 if not isinstance(event['message'], str):
                     continue
                 command += ' --message=' + json.dumps(event['message'][:4000], ensure_ascii=True)
-            for character in command:
-                subprocess.run(['tmux', 'send-keys', '-t', TARGET, '-l', '--', character], check=True)
-                time.sleep(TYPE_DELAY)
-            subprocess.run(['tmux', 'send-keys', '-t', TARGET, 'Enter'], check=True)
-            time.sleep(0.05)
-            subprocess.run(['tmux', 'send-keys', '-t', TARGET, 'Enter'], check=True)
+            submit_handoff(command)
             path.unlink()
             return
         except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.SubprocessError):

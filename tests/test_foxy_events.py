@@ -26,7 +26,7 @@ class HandoffTest(unittest.TestCase):
             with patch.object(events, 'ROOT', root), patch.object(events, 'QUEUE', queue), patch.object(events.subprocess, 'run') as run, patch.object(events.time, 'sleep'):
                 run.return_value.stdout = '› Ask Codex to do anything'
                 events.deliver_once()
-                command = ''.join(call.args[0][-1] for call in run.call_args_list[1:-2])
+                command = run.call_args_list[1].kwargs['input']
                 self.assertEqual(command, f'$foxy --session {session} --message=' + json.dumps(message, ensure_ascii=True))
                 self.assertNotIn('\n', command)
                 self.assertFalse(notice.exists())
@@ -56,11 +56,14 @@ class HandoffTest(unittest.TestCase):
                 run.return_value.stdout = '› Ask Codex to do anything'
                 events.deliver_once()
                 self.assertFalse(notice.exists())
-                commands = [c.args[0] for c in run.call_args_list]
-                self.assertEqual(''.join(command[-1] for command in commands[1:-2]), f'$foxy --session {session}')
-                self.assertEqual(commands[-2][-1], 'Enter')
-                self.assertEqual(commands[-1][-1], 'Enter')
-                self.assertFalse(any('C-c' in command for command in commands))
+                self.assertEqual(3, run.call_count)
+                load, paste = run.call_args_list[1:]
+                buffer_name = load.args[0][3]
+                self.assertTrue(buffer_name.startswith('foxy-'))
+                self.assertEqual(['tmux', 'load-buffer', '-b', buffer_name, '-'], load.args[0])
+                self.assertEqual(f'$foxy --session {session}', load.kwargs['input'])
+                self.assertEqual(['tmux', 'paste-buffer', '-pdr', '-b', buffer_name, '-t', events.TARGET,
+                                  ';', 'send-keys', '-t', events.TARGET, 'Enter'], paste.args[0])
                 run.reset_mock()
                 events.deliver_once()
                 run.assert_not_called()
